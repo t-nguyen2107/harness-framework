@@ -982,7 +982,7 @@ footer .discuss .meta-line:not(:first-child){margin-top:var(--s-5)}
     <div class="quote">&ldquo;You don't need another lecture &mdash; you need <b>snippets, commands, and checklists</b> that get you running in 30 minutes.&rdquo;</div>
     <div class="badges" aria-label="Supported environments">
       <span>Python 3.10+</span><span>Node 18+</span><span>Claude Code</span><span>Cursor</span><span>Codex</span>
-      <span class="role-badge">6 roles</span><span class="role-badge">3 workflows</span><span class="role-badge">1 hook (extensible)</span>
+      <span class="role-badge">6 roles</span><span class="role-badge">4 workflows</span><span class="role-badge">1 hook (extensible)</span>
     </div>
   </div>
 </header>
@@ -1470,7 +1470,7 @@ memory/learnings/L-NNN.md  # if post-mortem</div>
 &para;   &para;-- gen_subagents.py    <span class="cmt"># role .md -&gt; .claude/agents/</span>
 &para;   &para;-- gen_cursor_rules.py <span class="cmt"># role .md -&gt; .cursor/rules/</span>
 &para;   &para;-- <span class="dir">hooks/</span>
-&para;       &para;-- check_write.py    <span class="cmt"># blocks .env, *.sqlite writes</span>
+&para;       &para;-- check_write.py    <span class="cmt"># blocks .env, keys, database writes</span>
 &para;       &para;-- team_scope.py     <span class="cmt"># delivery team: each role writes only what it owns</span>
 &para;   &para;-- <span class="dir">tests/</span>              <span class="cmt"># python -m unittest discover -s tools/tests</span>
 &para;-- <span class="dir">.claude.template/</span>     <span class="cmt"># copy to .claude/ for Claude Code</span>

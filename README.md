@@ -21,9 +21,9 @@ Both guides are standalone HTML — open them in any browser, no build step.
 ## ⚡ What you get
 
 - **6 role prompts** (Manager, Senior DB, Senior Dev, Senior Design, QA/QC, DevOps) with strict owned-paths discipline.
-- **3 workflows** (feature, bugfix, explore) that gate every step.
+- **4 workflows** (feature, bugfix, explore, release) that gate every step.
 - **A delivery team** (product, lead, pm, qalead, dev, qa) with a file-based board in `.team/`: small tasks, up to 4 parallel devs on cheap models, independent review, resumable from any CLI. See the [Team guide](./docs/TEAM_GUIDE.md).
-- **A safety hook** that blocks writes to `.env`, `*.db`, secrets — exit 2, machine-enforced, not prompt-soft.
+- **A safety hook** that blocks writes to `.env`, `.dev.vars`, private keys, `*.db`, `*.sqlite` — exit 2, machine-enforced, not prompt-soft.
 - **Versioned memory**: `memory/MEMORY.md` index + `decisions/`, `conventions/`, `learnings/` — read at session start, written at session end.
 - **CLI-portable**: same prompts drive Claude Code, Cursor, Codex, OpenCode. Swap CLIs without losing memory.
 - **No new runtime, no new dependency**. It steers an existing model; it does not become one.
@@ -70,8 +70,8 @@ harness-framework/
 ├── AGENTS.md              # contract every agent reads first
 ├── harness/               # orchestration layer (source of truth)
 │   ├── agents/            # 6 lane roles + 6 delivery-team roles (.md)
-│   ├── workflows/         # feature / bugfix / explore / team
-│   ├── rules/             # code-style / commit / memory / safety
+│   ├── workflows/         # feature / bugfix / explore / release / team
+│   ├── rules/             # code-style / commit / memory / safety / verification
 │   └── adapters/          # per-CLI mapping (claude-code / cursor)
 ├── memory/                # second brain (versioned)
 │   ├── MEMORY.md          # one-line index, loaded each session
