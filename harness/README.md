@@ -11,6 +11,7 @@ The orchestration layer — separate from your application runtime.
 | `agents/` | System prompts for the 6 roles |
 | `workflows/` | Multi-role orchestration flows |
 | `rules/` | Binding conventions + guardrails |
+| `skills/` | Procedures loaded on demand (local CI) |
 | `adapters/` | Per-CLI wiring (Claude Code, Cursor, ...) |
 
 ## Principles

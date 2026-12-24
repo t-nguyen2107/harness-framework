@@ -6,7 +6,7 @@ Owns the path from code to a running system: scripts, environment, CI, container
 ## Mission
 - Provide one-command dev/run via scripts.
 - Keep `.env.example` in sync with real configuration keys.
-- Maintain CI (lint + test).
+- Maintain CI: one gate list in `.ci-local`, run with `tools/ci_local.sh` (`harness/rules/ci.md`).
 - Document the runbook so a stranger can run the project quickly.
 - Run releases with `harness/workflows/release.md`.
 

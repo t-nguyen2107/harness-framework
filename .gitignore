@@ -1,6 +1,7 @@
 # Generated agent configs (regenerate with tools/gen_*.py)
 .claude/agents/
 .claude/rules/team-coordinator.md
+.claude/skills/ci-local/
 .cursor/rules/
 
 # Dev artifacts

@@ -24,6 +24,7 @@ Both guides are standalone HTML — open them in any browser, no build step.
 - **4 workflows** (feature, bugfix, explore, release) that gate every step.
 - **A delivery team** (product, lead, pm, qalead, dev, qa) with a file-based board in `.team/`: small tasks, up to 4 parallel devs on cheap models, independent review, resumable from any CLI. See the [Team guide](./docs/TEAM_GUIDE.md).
 - **A safety hook** that blocks writes to `.env`, `.dev.vars`, private keys, `*.db`, `*.sqlite` — exit 2, machine-enforced, not prompt-soft.
+- **Local CI**: `tools/ci_local.sh` runs your gates on your machine and posts the status branch protection waits for, so private repos stop paying for a hosted run on every push. See the [`ci-local` skill](./harness/skills/ci-local/SKILL.md).
 - **Versioned memory**: `memory/MEMORY.md` index + `decisions/`, `conventions/`, `learnings/` — read at session start, written at session end.
 - **CLI-portable**: same prompts drive Claude Code, Cursor, Codex, OpenCode. Swap CLIs without losing memory.
 - **No new runtime, no new dependency**. It steers an existing model; it does not become one.
@@ -71,7 +72,8 @@ harness-framework/
 ├── harness/               # orchestration layer (source of truth)
 │   ├── agents/            # 6 lane roles + 6 delivery-team roles (.md)
 │   ├── workflows/         # feature / bugfix / explore / release / team
-│   ├── rules/             # code-style / commit / memory / safety / verification
+│   ├── rules/             # ci / code-style / commit / memory / safety / verification
+│   ├── skills/            # procedures loaded on demand: ci-local
 │   └── adapters/          # per-CLI mapping (claude-code / cursor)
 ├── memory/                # second brain (versioned)
 │   ├── MEMORY.md          # one-line index, loaded each session
@@ -80,6 +82,7 @@ harness-framework/
 ├── tools/                 # generators + the safety hook
 │   ├── gen_subagents.py   # role .md → .claude/agents/
 │   ├── gen_cursor_rules.py
+│   ├── ci_local.sh        # run CI gates locally, post the commit status
 │   ├── hooks/check_write.py
 │   ├── hooks/team_scope.py  # delivery team: each role writes only what it owns
 │   └── tests/

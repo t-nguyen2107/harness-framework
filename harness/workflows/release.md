@@ -17,7 +17,7 @@ A request to deploy, release, go live, switch a domain, or move to another host.
 | 3 | User | Enter secrets directly into the secret store. | All names present (names only; values are never shown). |
 | 4 | DevOps | Export what a rollback needs: data, DNS records, current version. | A real backup run produced a file with the expected counts. |
 | 5 | Manager | Ask for release approval, stating commit, target and side effects (live mail, costs, visibility). | Explicit yes for **this** release. |
-| 6 | DevOps | Deploy the exact commit that passed; stop at the first failed step. | Deploy job green. |
+| 6 | DevOps | Check that hosted jobs still run (billing, budget). Deploy the exact commit that passed; stop at the first failed step. | Deploy job green. |
 | 7 | QA/QC | Verify on the deployed URL (checklist below). | Evidence captured, or rollback. |
 | 8 | Manager | Report: works / not verified / left for the user. Update the runbook. | Sign-off recorded. |
 

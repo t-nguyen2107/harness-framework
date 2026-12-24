@@ -1,0 +1,2 @@
+# Gates of this repo, run by tools/ci_local.sh
+hooks and runner: python3 -m unittest discover -s tools/tests
