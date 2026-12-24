@@ -1,9 +1,9 @@
 # .claude.template/
 
-Copy this folder to `.claude/` to wire the harness into Claude Code.
+Copy `settings.json` to `.claude/` to wire the harness into Claude Code.
 
 ```bash
-cp -r .claude.template .claude
+mkdir -p .claude && cp -n .claude.template/settings.json .claude/
 python tools/gen_subagents.py    # generates .claude/agents/*.md from harness/agents/*.md
 ```
 

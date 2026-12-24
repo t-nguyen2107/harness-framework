@@ -21,7 +21,7 @@ You need Python 3 and Claude Code.
 ```bash
 git clone https://github.com/t-nguyen2107/harness-framework.git
 cd harness-framework
-cp -r .claude.template .claude
+mkdir -p .claude && cp -n .claude.template/settings.json .claude/
 python tools/gen_subagents.py
 ```
 
@@ -33,7 +33,7 @@ Open a **new** Claude Code session in the folder and ask:
 
 If a probe is not blocked, see [Hooks in the Developer Guide](https://t-nguyen2107.github.io/harness-framework/DEV_GUIDE.html#hooks).
 
-**Use it in your own project:** copy `AGENTS.md`, `harness/`, `memory/`, `tools/` and `.claude.template/` into it, then run the last two commands above. If you already have a `.claude/settings.json`, merge the hook into it instead of copying over it.
+**Use it in your own project:** copy `AGENTS.md`, `harness/`, `memory/`, `tools/` and `.claude.template/` into it, then run the `mkdir` and `python` lines above. If you already have a `.claude/settings.json`, the copy leaves it alone: add the `hooks` block from `.claude.template/settings.json` to it yourself.
 
 **Cursor:** run `python tools/gen_cursor_rules.py`. You get the roles and rules, not the hooks.
 
@@ -71,7 +71,7 @@ It guards against mistakes; it is not a sandbox. It does not see inside scripts 
 - [Learning Guide](https://t-nguyen2107.github.io/harness-framework/LEARNING_GUIDE.html): the ideas behind the framework, 30 minutes.
 - [Developer Guide](https://t-nguyen2107.github.io/harness-framework/DEV_GUIDE.html): write roles, build hooks, wire other CLIs.
 - [Rules](./harness/rules/): safety, verification, dependencies, CI, commits, code style, memory.
-- [Challenge](./challenge/README.md): three practice briefs to ship end to end.
+- [Challenge](./challenge/README.md): a practice brief to ship end to end.
 
 ```text
 AGENTS.md         the contract every agent reads first

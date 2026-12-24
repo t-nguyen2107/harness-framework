@@ -32,7 +32,7 @@ They do not mix inside one run: pick one workflow per request.
 # 1. In your project (with the harness already dropped in):
 cp -r team.template .team
 
-# 2. Wire your CLI (Claude Code also needs the hook: cp -r .claude.template .claude)
+# 2. Wire your CLI (Claude Code also needs the hook: mkdir -p .claude && cp -n .claude.template/settings.json .claude/)
 python tools/gen_subagents.py       # Claude Code: .claude/agents/*.md + .claude/rules/team-coordinator.md
 python tools/gen_cursor_rules.py    # Cursor: .cursor/rules/*.mdc
 
