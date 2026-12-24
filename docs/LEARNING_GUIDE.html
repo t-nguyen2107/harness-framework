@@ -952,8 +952,8 @@ footer .discuss .meta-line:not(:first-child){margin-top:var(--s-5)}
   <div class="sec-head"><h2><span class="num is-purple">5</span> How to use it</h2></div>
   <p class="lead">From zero to a steered session in five steps.</p>
   <ol class="steps">
-    <li><div><b>Drop the framework into your project.</b><div class="desc">Copy this folder next to your code (or start fresh from the <code>challenge/</code> brief).</div></div></li>
-    <li><div><b>Wire your CLI.</b><div class="desc">Claude Code: <code>mkdir -p .claude &amp;&amp; cp -n .claude.template/settings.json .claude/</code> then <code>python tools/gen_subagents.py</code>. Cursor: <code>python tools/gen_cursor_rules.py</code>.</div></div></li>
+    <li><div><b>Drop the framework into your project.</b><div class="desc">Run <code>python tools/install.py path/to/project --full</code> from a clone (or start fresh from the <code>challenge/</code> brief).</div></div></li>
+    <li><div><b>Wire your CLI.</b><div class="desc">Claude Code: <code>python tools/install.py</code>. Cursor: <code>python tools/gen_cursor_rules.py</code>.</div></div></li>
     <li><div><b>Open a fresh session.</b><div class="desc">The CLI auto-reads <code>AGENTS.md</code>. The six roles become available as subagents / rules.</div></div></li>
     <li><div><b>Give a request.</b><div class="desc">State what you want. The Manager role decomposes it; the matching workflow runs.</div></div></li>
     <li><div><b>Watch the loop.</b><div class="desc">Plan &rarr; build &rarr; verify &rarr; ship. Memory is read at the start and written at the end. Nothing is freelanced.</div></div></li>
@@ -969,7 +969,7 @@ footer .discuss .meta-line:not(:first-child){margin-top:var(--s-5)}
       <ul>
         <li><b>Drop in AGENTS.md.</b> One file, every CLI reads it. Zero runtime cost, instant shared context.</li>
         <li><b>Write ADR-001 today.</b> Before adopting all roles. It seeds the memory habit; later sessions cite it.</li>
-        <li><b>Add the safety hook.</b> Copy the template settings and check_write.py. Stops secret and DB leaks in a minute.</li>
+        <li><b>Add the safety hook.</b> Run <code>python tools/install.py path/to/project</code>. Blocks direct writes to secrets and database files.</li>
         <li><b>Adopt one role, not six.</b> Start with Senior Dev or Manager. Prove lane discipline before scaling.</li>
         <li><b>Read MEMORY.md first.</b> Make it the first line of every session. Cheap input, high payoff.</li>
       </ul>

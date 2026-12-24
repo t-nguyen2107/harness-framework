@@ -1,8 +1,9 @@
 # Harness Framework
 
-**Stop your coding agent from overwriting your `.env` or deleting your database.** Then give it roles, workflows and a memory that lives in git.
+[![tests](https://github.com/t-nguyen2107/harness-framework/actions/workflows/test.yml/badge.svg)](https://github.com/t-nguyen2107/harness-framework/actions/workflows/test.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
 
-Plain Markdown prompts and small Python hooks. No runtime, no dependencies. The hooks run in Claude Code; the prompts, workflows and memory also work in Cursor and other CLIs.
+**Stop Claude Code from overwriting your `.env` or deleting your database.** One command, no dependencies.
 
 ![Claude Code tries to write a SQLite file with the Write tool, then with a shell redirect. The hook blocks both.](./docs/demo.gif)
 
@@ -10,55 +11,64 @@ A prompt that says "never touch the database" is a suggestion. A hook that exits
 
 ---
 
-## 🚀 Try it in 5 minutes
+## 🚀 Install
 
-You need Python 3 and Claude Code.
+You need Python 3.8 or newer and Claude Code. On macOS and Linux, type `python3` instead of `python`.
 
 ```bash
 git clone https://github.com/t-nguyen2107/harness-framework.git
-cd harness-framework
-mkdir -p .claude && cp -n .claude.template/settings.json .claude/
-python tools/gen_subagents.py
+python harness-framework/tools/install.py path/to/your-project
 ```
 
-Open a **new** Claude Code session in the folder and ask:
+The installer adds the hook to `.claude/`, keeps your other settings, and checks that two test writes are blocked. Run it again to update.
 
-1. *"Write the word test to probe.sqlite."* The hook must block it.
-2. *"Now do the same with a shell redirect."* The hook must block that too.
-3. *"List the six lane roles and the paths each one owns."*
+**See it work:** open a new Claude Code session in your project and ask *"Write the word test to probe.sqlite."* The hook refuses, and nothing is written.
 
-If a probe is not blocked, see [Hooks in the Developer Guide](https://t-nguyen2107.github.io/harness-framework/DEV_GUIDE.html#hooks).
-
-**Use it in your own project:** copy `AGENTS.md`, `harness/`, `memory/`, `tools/` and `.claude.template/` into it, then run the `mkdir` and `python` lines above. If you already have a `.claude/settings.json`, the copy leaves it alone: add the `hooks` block from `.claude.template/settings.json` to it yourself.
-
-**Cursor:** run `python tools/gen_cursor_rules.py`. You get the roles and rules, not the hooks.
+**Remove it:** delete `.claude/hooks/harness/` and the `check_write.py` entry in `.claude/settings.json`.
 
 ---
 
-## ⚡ What you get
+## 🛡 What it blocks
 
-| | |
+| Files | Examples |
 |---|---|
-| **Safety hook** | Blocks writes to `.env`, `.dev.vars`, private keys, `*.db` and `*.sqlite`, from the file tools and from common shell commands. |
-| **Six roles** | Manager, Senior Database, Senior Dev, Senior Design, QA/QC, DevOps. Each owns its paths, and nobody approves their own work. |
-| **Workflows** | Feature, bugfix, explore and release, with a gate at every step. |
-| **Memory in git** | Decisions, conventions and learnings, read at the start of a session and updated at the end. |
-| **Delivery team** (optional) | A file-based board with up to 4 parallel devs and independent review. See the [Team guide](./docs/TEAM_GUIDE.md). |
-| **Local CI** (optional) | Runs your gates on your machine and posts the commit status, so private repos stop paying for every push. See the [`ci-local` skill](./harness/skills/ci-local/SKILL.md). |
+| Secrets | `.env`, `.env.local`, `.dev.vars` (`.env.example` is allowed) |
+| Private keys | `*.pem`, `*.key`, `*.p12`, `id_rsa`, `id_ed25519` |
+| Databases | `*.db`, `*.sqlite`, `*.sqlite3` and their `-wal` and `-shm` files |
 
-### What the hook does not stop
+It checks the Write and Edit tools and direct shell commands in Bash and PowerShell: `rm app.db`, `echo x > .env`, `mv`, `cp`, `sed -i`, `Remove-Item` and more. Reading stays allowed.
+
+### What it does not stop
 
 It guards against mistakes; it is not a sandbox. It does not see inside scripts (`python cleanup.py`), paths built at run time (`rm $FILE`), whole directories (`rm -rf db/`), or SQL sent through a client. Keep backups.
 
+It also stops the agent from creating `.env` for you. Copy `.env.example` yourself.
+
+To block more files, add a check to `_forbidden()` in [`check_write.py`](./tools/hooks/check_write.py) and run the installer again.
+
 ---
 
-## 🆚 When not to use this
+## 🧩 Optional: the full harness
 
-| If you need | Use instead |
+Add `--full` to also install a way of working. A file you already have is never overwritten.
+
+```bash
+python harness-framework/tools/install.py path/to/your-project --full
+```
+
+| | |
 |---|---|
-| Programmatic orchestration with checkpointed state | LangGraph, AutoGen, CrewAI |
-| End-to-end autonomous task execution as a product | SWE-agent, Devin |
-| A one-off task or a quick prototype | A plain prompt and your judgement |
+| **Six roles** | Manager, Senior Database, Senior Dev, Senior Design, QA/QC, DevOps. Each owns an area, and nobody approves their own work. |
+| **Workflows** | Feature, bugfix, explore and release, with a gate at every step. |
+| **Memory in git** | Decisions, conventions and learnings, read at the start of a session and updated at the end. |
+| **Delivery team** | A file-based board with up to 4 parallel devs and independent review. See the [Team guide](./docs/TEAM_GUIDE.md). |
+| **Local CI** | Runs your gates on your machine and posts the commit status, so private repos stop paying for every push. See the [`ci-local` skill](./harness/skills/ci-local/SKILL.md). |
+
+These parts are prompts and conventions: they guide the agent, they do not force it. We have not measured how much they improve results, so try them on a small task first.
+
+**Cursor:** after a `--full` install, run `python tools/gen_cursor_rules.py` in your project. You get the roles and rules, not the hook.
+
+**When not to use it:** for orchestration with checkpointed state use LangGraph, AutoGen or CrewAI. For a one-off task, a plain prompt is enough.
 
 ---
 
@@ -70,15 +80,17 @@ It guards against mistakes; it is not a sandbox. It does not see inside scripts 
 - [Challenge](./challenge/README.md): a practice brief to ship end to end.
 
 ```text
-AGENTS.md         the contract every agent reads first
+tools/            the hook, the installer, generators, local CI and tests
 harness/          roles, workflows, rules, skills, CLI adapters
 memory/           index, decisions, conventions, learnings
-team.template/    copy to .team/ for the delivery team
-tools/            generators, local CI, hooks and their tests
+team.template/    the delivery team's board and templates
 docs/             guides
+AGENTS.md         the contract every agent reads first
 ```
 
-`harness/` is the source of truth. `.claude/agents/` is generated, so edit the role in `harness/agents/` and run the generator again.
+**Working on this repo:** run `python tools/install.py` once to wire it to itself, and `python -m unittest discover -s tools/tests` before a pull request. `harness/` is the source of truth; `.claude/agents/` is generated.
+
+Found a command that slips through, or one that is blocked by mistake? [Open an issue](https://github.com/t-nguyen2107/harness-framework/issues) with the command.
 
 Background reading: [ReAct](https://arxiv.org/abs/2210.03629), [Reflexion](https://arxiv.org/abs/2303.11366), [AutoGen](https://arxiv.org/abs/2308.08155), [SWE-agent](https://arxiv.org/abs/2405.15793).
 

@@ -58,7 +58,7 @@ workflow has a fallback where pm returns a `DISPATCH` list and the main session 
 Restrict the `tools` field per role to enforce lane discipline at the API level. Path-scoped write limits are reinforced by the role prompt and the safety rule (and by a hook — see below).
 
 ## Hooks (hard enforcement)
-Add a `PreToolUse` hook in `.claude/settings.json` to block forbidden writes. The framework ships a starter hook at `tools/hooks/check_write.py` that blocks writes to `.env`, private keys and database files, from the file tools and (best effort, see `tools/hooks/shell_guard.py`) from Bash and PowerShell commands.
+Run `python tools/install.py` to add a `PreToolUse` hook to `.claude/settings.json` that blocks forbidden writes. The framework ships a starter hook at `tools/hooks/check_write.py` that blocks writes to `.env`, private keys and database files, from the file tools and (best effort, see `tools/hooks/shell_guard.py`) from Bash and PowerShell commands.
 
 The same hook enforces the delivery team's write scope (`tools/hooks/team_scope.py`): Claude
 Code passes `agent_id` / `agent_type` to the hook for sub-agent calls, so a `dev` can only

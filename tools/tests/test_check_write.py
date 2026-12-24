@@ -45,6 +45,10 @@ SHELL_BLOCKED += [
     "powershell -Command \"Remove-Item .env\"", "cat <<'A' > x\nhi\nA\nrm app.db",
     'echo "a << b"\nrm app.db',
 ]
+SHELL_BLOCKED += [
+    "touch .env", "git checkout .env", "git checkout HEAD .env", "sed --expression=s/a/b/ -i .env",
+    "cat > x <<-EOF\n\thi\n\tEOF\nrm app.db",
+]
 SHELL_ALLOWED = [
     "ls -la", "cat .env.example", "sqlite3 app.db 'select 1'", "cp app.db backup/", "rm notes.txt",
     "cp .env.example .env.local.example", "npm test 2>&1 | tee out.log", "npm test > /dev/null 2>&1",
@@ -55,6 +59,8 @@ SHELL_ALLOWED = [
     "cat > x.md <<'END-DOC'\nrm app.db\nEND-DOC", "cat > x.md <<\\EOF\nrm app.db\nEOF",
     "find . -name '*.log' -not -name '*.db' -delete", "perl -MDigest::MD5 -ne 1 x.db",
     "git restore --staged .env", "git checkout main", "rm -rf build/*", "rm *.log", "cat <<< app.db",
+    "cat > x <<EOF\nEOF is the marker\n  EOF\nrm app.db\nEOF", "cat > x <<'END DOC'\nrm app.db\nEND DOC",
+    "rm .env.example*", "git checkout -b feature/x",
 ]
 
 
@@ -100,12 +106,16 @@ class CheckWrite(unittest.TestCase):
                         "Set-Content -Path .env -Value x", "'x' > .env", "Remove-Item .env,notes.txt",
                         "Copy-Item .env.example .env -ErrorAction Stop", "ls | % {Remove-Item .env}",
                         "Copy-Item -Path a -Destination .env -Force", "cp .env.example .env",
-                        "iwr https://example.com -OutFile .env", "New-Item -Path . -Name .env"):
+                        "iwr https://example.com -OutFile .env", "New-Item -Path . -Name .env",
+                        "Remove-Item @('.env','a')", "Remove-Item @('a', '.env')",
+                        "Set-Content -Path a.txt, .env -Value x", "Remove-Item -Force `\n .env",
+                        "git commit -m @'\nhi\n'@\nRemove-Item .env"):
             with self.subTest(command):
                 self.assertEqual(shell(command, "PowerShell"), 2)
         for command in (r"Get-Content C:\app\.env.example", "Add-Content .gitignore '.env'",
                         "Add-Content -Path .gitignore -Value '*.db'", "Copy-Item app.db backup",
-                        "Set-Content .gitignore '.env', '*.db'"):
+                        "Set-Content .gitignore '.env', '*.db'",
+                        "git commit -m @'\ndon't\nrm app.db\n'@", "Set-Content .gitignore @('.env', '*.db')"):
             with self.subTest(command):
                 self.assertEqual(shell(command, "PowerShell"), 0)
 
