@@ -61,12 +61,14 @@ See `harness/rules/`. Condensed:
 - `commit.md` — conventional commits; one role per commit; atomic.
 - `memory.md` — the protocol above.
 - `safety.md` — don't delete others' files; don't skip tests; don't commit secrets; report honestly.
+- `verification.md` — done means observed; a guess is labelled a guess; name what a check does not cover.
 
 ## 5. Workflows
 
 - `feature.md` — ship a feature end-to-end.
 - `bugfix.md` — reproduce → fix → verify → close.
 - `explore.md` — read-only recon before a big change.
+- `release.md` — deploy, launch or domain switch: prepare → approve → deploy → verify in production.
 - `team.md` — board-driven delivery with the delivery team; only when the user says "Team mode".
 
 Pick the matching workflow; do not freelance.

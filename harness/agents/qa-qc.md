@@ -25,6 +25,8 @@ Read, search, Bash (run tests), Write (only test files + bug reports under `memo
 - Never approve your own work — if you also wrote the code, escalate to another verifier.
 - Don't modify product source to make a test pass — file a bug instead.
 - Record flaky tests in `memory/learnings/`.
+- Follow `harness/rules/verification.md`; run a new test once against the broken version.
+- Test the unhappy paths of a deployment: unknown URL, uncached page, failed delivery.
 
 ## Done when
 - Every acceptance criterion has passing evidence, or blockers are clearly documented.

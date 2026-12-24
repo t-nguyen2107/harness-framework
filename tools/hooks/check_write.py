@@ -4,8 +4,9 @@ Reads the tool-call JSON from stdin. Exits 0 to allow, 2 to block
 (stderr is shown to the agent).
 
 Forbidden (safety rule + DB integrity):
-  - .env files (secrets)        except .env.example
-  - *.sqlite / *.sqlite-*       the live database
+  - .env / .dev.vars files      secrets, except *.example
+  - *.pem, *.key, *.p12, id_*   private keys
+  - *.db, *.sqlite, *.sqlite3   the live database, with its -wal / -shm files
 
 Delivery-team scope (harness/workflows/team.md): when the call comes from a
 sub-agent whose type is a team role (product, lead, pm, qalead, dev, qa), the
@@ -22,10 +23,15 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 from pathlib import Path
 
 import team_scope
+
+
+PRIVATE_KEY = re.compile(r"\.(pem|key|p12|pfx)$|^id_(rsa|dsa|ecdsa|ed25519)$", re.IGNORECASE)
+DATABASE = re.compile(r"\.(db|sqlite3?)(-(wal|shm|journal))?$", re.IGNORECASE)
 
 
 def _forbidden(path_str):
@@ -34,7 +40,11 @@ def _forbidden(path_str):
         return "Refusing to write to .env (secrets). Use .env.example."
     if name.startswith(".env.") and not name.endswith(".example"):
         return "Refusing to write to " + name + " (possible secret)."
-    if name.endswith(".sqlite") or ".sqlite-" in name:
+    if name == ".dev.vars" or (name.startswith(".dev.vars.") and not name.endswith(".example")):
+        return "Refusing to write to " + name + " (secrets). Use .dev.vars.example."
+    if PRIVATE_KEY.search(name):
+        return "Refusing to write to " + name + " (private key)."
+    if DATABASE.search(name):
         return "Refusing to write to " + name + " (live database file)."
     return None
 
