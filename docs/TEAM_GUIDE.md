@@ -29,11 +29,11 @@ They do not mix inside one run: pick one workflow per request.
 ## Install
 
 ```bash
-# 1. In your project (with the harness already dropped in):
+# 1. In your project, after `install.py path/to/project --full` (see the README):
 cp -r team.template .team
 
-# 2. Wire your CLI (Claude Code also needs the hook: mkdir -p .claude && cp -n .claude.template/settings.json .claude/)
-python tools/gen_subagents.py       # Claude Code: .claude/agents/*.md + .claude/rules/team-coordinator.md
+# 2. Wire your CLI
+python tools/install.py             # Claude Code: the hook, .claude/agents/*.md + .claude/rules/team-coordinator.md
 python tools/gen_cursor_rules.py    # Cursor: .cursor/rules/*.mdc
 
 # 3. Restart the CLI so it loads the new agents.

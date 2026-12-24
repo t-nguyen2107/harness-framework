@@ -1088,8 +1088,7 @@ ls -la                    # AGENTS.md, harness/, memory/, tools/, docs/</code></
         <b>Wire your CLI.</b>
         <div class="desc">
           <b>Claude Code:</b>
-<pre><code>mkdir -p .claude &amp;&amp; cp -n .claude.template/settings.json .claude/
-python tools/gen_subagents.py     # emits .claude/agents/*.md (settings.json already in template)</code></pre>
+<pre><code>python tools/install.py     # wires and tests the hook, emits .claude/agents/*.md</code></pre>
           <b>Cursor:</b>
 <pre><code>python tools/gen_cursor_rules.py  # emits .cursor/rules/</code></pre>
         </div>
@@ -1581,7 +1580,7 @@ Read, search, Write/Edit (only application code + tests), Bash (run tests).
 
   <h3>Install and start</h3>
 <pre><code>cp -r team.template .team          # board, config, templates &mdash; commit it
-python tools/gen_subagents.py      # 6 subagents + .claude/rules/team-coordinator.md
+python tools/install.py            # the hook, subagents and .claude/rules/team-coordinator.md
 python tools/gen_cursor_rules.py   # Cursor
 # restart the CLI, then:
 

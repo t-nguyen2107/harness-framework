@@ -62,7 +62,7 @@ def _forbidden_in_shell(command, tool_name):
         names = [name]
         if any(c in name for c in "*?["):
             # `rm .env*` and `rm app.db*` would take .env, app.db and app.db-wal along.
-            names += [name.replace("*", ""), name.replace("*", "wal")]
+            names = [name.replace("-*", "-wal").replace("*", "")]
             if name.startswith("."):
                 names += [n for n in (".env", ".dev.vars") if fnmatch.fnmatch(n, name)]
         for candidate in names:

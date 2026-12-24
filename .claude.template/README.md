@@ -1,10 +1,10 @@
 # .claude.template/
 
-Copy `settings.json` to `.claude/` to wire the harness into Claude Code.
+The hook settings for Claude Code, for reference. Do not copy them by hand: the installer picks a
+Python that works on your machine, keeps your other settings and tests the hook.
 
 ```bash
-mkdir -p .claude && cp -n .claude.template/settings.json .claude/
-python tools/gen_subagents.py    # generates .claude/agents/*.md from harness/agents/*.md
+python tools/install.py          # hook + .claude/agents/*.md from harness/agents/*.md
 ```
 
 What it contains:

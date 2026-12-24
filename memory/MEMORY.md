@@ -4,6 +4,7 @@
 
 ## Decisions (ADR)
 - [ADR-001](decisions/001-shell-guard-best-effort.md) — the write hook also checks shell commands; best effort, not a sandbox
+- [ADR-002](decisions/002-hook-first.md) — the safety hook is the product; roles, workflows and team are optional
 
 ## Conventions
 - (none yet)
