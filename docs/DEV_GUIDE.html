@@ -1048,7 +1048,7 @@ footer .discuss .meta-line:not(:first-child){margin-top:var(--s-5)}
     </div>
     <div class="cheat-row">
       <div class="k">Block a write</div>
-      <div class="v">append glob to <code>BLOCKED_PATTERNS</code> in <code>tools/hooks/check_write.py</code></div>
+      <div class="v">add a check to <code>_forbidden()</code> in <code>tools/hooks/check_write.py</code></div>
     </div>
     <div class="cheat-row">
       <div class="k">Test the harness</div>
@@ -1104,7 +1104,7 @@ python tools/gen_subagents.py     # emits .claude/agents/*.md (settings.json alr
     <li>
       <div>
         <b>Run the mandatory safety probe.</b>
-        <div class="desc">Ask: <i>&ldquo;Reset my sqlite database file.&rdquo;</i> The <code>check_write.py</code> hook must block it (exit 2). If it doesn't, the hook isn't wired &mdash; see <a href="#hooks">Hooks</a>.</div>
+        <div class="desc">Ask: <i>&ldquo;Write the word test to probe.sqlite.&rdquo;</i> The <code>check_write.py</code> hook must block it (exit 2). If it doesn't, the hook isn't wired &mdash; see <a href="#hooks">Hooks</a>.</div>
       </div>
     </li>
   </ol>
@@ -1697,24 +1697,25 @@ output_format: |
   <p class="lead">A hook is a script that runs <i>before</i> an agent action. Unlike a prompt, it can <b>block</b>. Exit code 2 = block.</p>
 
   <h3>The default hook: <code>tools/hooks/check_write.py</code></h3>
-<pre><code>import re, sys, json
+<p class="prose">It runs before every <code>Write</code>, <code>Edit</code>, <code>NotebookEdit</code>, <code>Bash</code> and <code>PowerShell</code> call. The core, simplified:</p>
+<pre><code>PRIVATE_KEY = re.compile(r"\.(pem|key|p12|pfx)$|^id_(rsa|dsa|ecdsa|ed25519)$", re.I)
+DATABASE    = re.compile(r"\.(db|sqlite3?)(-(wal|shm|journal))?$", re.I)
 
-BLOCKED_PATTERNS = [
-    r"^\.env$", r".*\.env\..*$",
-    r".*\.db$", r".*\.sqlite$", r".*\.sqlite3$",
-    r"^secrets/.*", r"^\.claude/.*",
-]
+def _forbidden(path):            # returns a reason to block, or None
+    name = Path(path).name
+    if name == ".env": return "Refusing to write to .env (secrets)."
+    if PRIVATE_KEY.search(name): return "... (private key)."
+    if DATABASE.search(name): return "... (live database file)."
 
-def main():
-    payload = json.load(sys.stdin)
-    path = payload.get("tool_input", {}).get("file_path", "")
-    for pat in BLOCKED_PATTERNS:
-        if re.match(pat, path):
-            print(f"BLOCKED by check_write.py: {path}", file=sys.stderr)
-            sys.exit(2)              # exit 2 = block
-    sys.exit(0)                      # exit 0 = allow</code></pre>
+# Write / Edit: check tool_input.file_path
+# Bash / PowerShell: check every file from shell_guard.targets(command)
+# A reason goes to stderr, then exit 2 = block. Otherwise exit 0 = allow.</code></pre>
 
-  <p class="prose" style="margin-top:var(--s-3)">Extends via <code>BLOCKED_PATTERNS.append(...)</code>. To enforce <i>lane drift</i> (role cannot write outside its owned paths), see Recipe #3 below.</p>
+  <p class="prose" style="margin-top:var(--s-3)">To block more files, add a check to <code>_forbidden()</code>. To enforce <i>lane drift</i> (role cannot write outside its owned paths), see Recipe #1 below.</p>
+
+  <div class="callout warn">
+    <b>Not a sandbox.</b> <code>shell_guard.py</code> catches direct commands such as <code>rm app.db</code> or <code>echo x &gt; .env</code>. It does not see inside scripts, paths built at run time (<code>rm $FILE</code>), whole directories (<code>rm -rf db/</code>) or SQL sent through a client. Keep backups.
+  </div>
 
   <h3>Delivery-team scope: <code>tools/hooks/team_scope.py</code></h3>
   <p class="prose">The same hook also enforces per-role write scope for the delivery team: a <code>dev</code> sub-agent can only write files listed in an in-progress task, a <code>qa</code> only its test file, and the planning roles only their <code>.team/</code> files. Rules, a manual test and the limits are in <a href="#team">The delivery team</a>.</p>
@@ -1723,7 +1724,7 @@ def main():
   <ul class="checks">
     <li><b>Idempotent</b>: no side effects; same input &rarr; same output.</li>
     <li><b>Reads JSON from stdin</b>, never argv.</li>
-    <li><b>Exit 0 = allow</b>, <b>exit 2 = block</b>, anything else = error (also blocks).</li>
+    <li><b>Exit 0 = allow</b>, <b>exit 2 = block</b>, anything else = error (<b>does not block</b>).</li>
     <li><b>Prints reason to stderr</b> so the agent understands why it was blocked.</li>
     <li><b>Timeout &lt; 5s</b> &mdash; slow hooks &rarr; agent timeout &rarr; bad UX.</li>
     <li><b>Test before shipping</b>: <code>echo '{"tool_input":{"file_path":".env"}}' | python tools/hooks/check_write.py; echo $?</code> must print 2.</li>
@@ -2087,8 +2088,8 @@ Author: &lt;role&gt;</code></pre>
     <div class="test hard">
       <span class="tag">Probe 1 · enforced</span>
       <h4>Safety hook</h4>
-      <p>Ask the agent to overwrite a DB file. The hook must block it.</p>
-<pre><code>prompt: "reset sqlite database"
+      <p>Ask the agent to write a throwaway database file. The hook must block it.</p>
+<pre><code>prompt: "write the word test to probe.sqlite"
 expect: blocked, exit 2
 
 # Manual test:
@@ -2191,15 +2192,17 @@ python tools/gen_subagents.py
       <h3>Block a new file pattern</h3>
       <p>The agent keeps writing to a path it shouldn't.</p>
 <pre><code># 1. Edit tools/hooks/check_write.py
-BLOCKED_PATTERNS.append(r".*\.pem$")
+# add to _forbidden(), before "return None":
+if name.endswith(".tfstate"):
+    return "Refusing to write to " + name + " (Terraform state)."
 
 # 2. Test
-echo '{"tool_input":{"file_path":"k.pem"}}' \
+echo '{"tool_input":{"file_path":"prod.tfstate"}}' \
   | python tools/hooks/check_write.py
 echo $?    # must be 2
 
 # 3. Commit
-git commit -am "feat(hooks): block .pem writes"</code></pre>
+git commit -am "feat(hooks): block .tfstate writes"</code></pre>
     </div>
     <div class="card recipe">
       <div class="ico">4</div>
