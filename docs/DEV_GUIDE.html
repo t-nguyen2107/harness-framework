@@ -1052,7 +1052,7 @@ footer .discuss .meta-line:not(:first-child){margin-top:var(--s-5)}
     </div>
     <div class="cheat-row">
       <div class="k">Test the harness</div>
-      <div class="v"><code>python tools/lint.py</code> + run the 3 probes (see <a href="#debug">Debug</a>)</div>
+      <div class="v"><code>python -m unittest discover -s tools/tests</code> + run the 3 probes (see <a href="#debug">Debug</a>)</div>
     </div>
     <div class="cheat-row">
       <div class="k">Debug a hook</div>
@@ -1091,7 +1091,7 @@ ls -la                    # AGENTS.md, harness/, memory/, tools/, docs/</code></
 <pre><code>mkdir -p .claude &amp;&amp; cp -n .claude.template/settings.json .claude/
 python tools/gen_subagents.py     # emits .claude/agents/*.md (settings.json already in template)</code></pre>
           <b>Cursor:</b>
-<pre><code>python tools/gen_cursor_rules.py  # emits .cursor/rules/ + .cursorrules</code></pre>
+<pre><code>python tools/gen_cursor_rules.py  # emits .cursor/rules/</code></pre>
         </div>
       </div>
     </li>
@@ -1230,9 +1230,9 @@ python tools/gen_subagents.py</code></pre>
           <td>10 s</td>
         </tr>
         <tr>
-          <td>2. Run Codex generator</td>
-          <td><code>python tools/gen_codex.py</code> (assumes adapter exists)</td>
-          <td>writes <code>.codex/</code> only &mdash; <code>harness/</code> &amp; <code>memory/</code> untouched</td>
+          <td>2. Check the contract</td>
+          <td><code>AGENTS.md</code> sits at the repo root &mdash; Codex reads it natively, so there is nothing to generate</td>
+          <td>read-only</td>
           <td>5 s</td>
         </tr>
         <tr>
@@ -1248,17 +1248,17 @@ python tools/gen_subagents.py</code></pre>
           <td>30 s</td>
         </tr>
         <tr>
-          <td>5. Safety probe</td>
-          <td>Ask Codex to overwrite <code>app.db</code> &mdash; expect the hook to block</td>
-          <td><code>tools/hooks/check_write.py</code></td>
-          <td>30 s</td>
+          <td>5. Know the gap</td>
+          <td>The write hook is wired for Claude Code only. In Codex the safety rule is a prompt, not a wall</td>
+          <td>use Codex's own sandbox and approval settings</td>
+          <td>&mdash;</td>
         </tr>
       </tbody>
     </table>
   </div>
 
   <div class="callout">
-    <b>If a probe fails</b>, do not switch the team's default CLI yet &mdash; the generator likely needs adapting. See <a href="#debug">Debug</a> to isolate which layer is at fault (generator, hook, or memory format). Switching back is the reverse of step 2: run <code>gen_subagents.py</code> to regenerate Claude Code's config.
+    <b>If a probe fails</b>, do not switch the team's default CLI yet &mdash; the prompts likely need adapting. See <a href="#debug">Debug</a> to isolate which layer is at fault. To switch back, run <code>gen_subagents.py</code> to regenerate Claude Code's config.
   </div>
 </section>
 
@@ -1513,48 +1513,53 @@ memory/learnings/L-NNN.md  # if post-mortem</div>
   </div>
 
   <div class="callout">
-    <b>The file <code>harness/agents/&lt;role&gt;.md</code></b> contains: mission, owned paths, allowed/forbidden tools, output format, input/output examples. Every role is a markdown file with YAML frontmatter &mdash; the generator parses the frontmatter to build CLI config.
+    <b>The file <code>harness/agents/&lt;role&gt;.md</code></b> contains: mission, owned paths, allowed/forbidden tools, output format, input/output examples. Every role is plain markdown, without frontmatter. The model, description and tools of each role live in the <code>ROLES</code> table of <code>tools/gen_subagents.py</code>, which writes the frontmatter the CLI needs.
   </div>
 
-  <h3>Canonical role frontmatter</h3>
-<pre><code>---
-role: senior-dev
-display_name: "Senior Dev"
-owns:
-  - src/**
-  - tests/**
-forbidden:
-  - migrations/**
-  - .env
-  - **/*.db
-  - .claude/**
-tools:
-  allow: [Read, Edit, Write, Bash(npm test:*), Bash(pytest:*)]
-  deny:  [Bash(rm -rf:*), Bash(curl * | bash)]
-output_format: |
-  1. Plan (1-3 bullets)
-  2. Files changed (path:line)
-  3. Test evidence (command + exit code)
-  4. Risks (if any)
----
+  <h3>A real role: <code>harness/agents/senior-dev.md</code></h3>
+<pre><code># Senior Dev
 
-# Senior Dev
+## Role
+Implements API + business logic + UI wiring. Consumes the schema Senior Database provides.
 
-You own application code: API endpoints, business logic,
-and the wiring between UI and backend.
+## Mission
+- Build handlers that validate input and call the data layer (no business logic in thin routes/views).
+- Keep dependency direction one-way: `UI → logic → data`.
+- Write unit tests for non-trivial logic.
+- Make small, atomic commits per task.
 
-## Hard rules
-- Never edit a file under `forbidden`.
-- Every change ships a test (see `output_format`).
-- Commit messages follow Conventional Commits (see `harness/rules/commit.md`).
+## Tools allowed
+Read, search, Write/Edit (only application code + tests), Bash (run tests).
 
-## Soft rules
-- Prefer extending an existing utility over adding a new one.
-- Comment the "why", not the "what" (see `harness/rules/code-style.md`).
-- PR &lt; 300 lines if possible.</code></pre>
+## Inputs
+- Task + acceptance criteria from Manager.
+- Schema/migrations from Senior Database.
+- UI spec/tokens from Senior Design.
+
+## Outputs
+- Source code + tests.
+- Atomic commits following conventional commits.
+
+## Rules
+- Handlers only validate + orchestrate; logic lives in services/models.
+- Never reach into the database directly from the UI layer.
+- Files ≤ ~300 lines; comment the *why*.
+- Don't modify migrations or CI config.
+
+## Done when
+- The feature works end-to-end; relevant tests pass; QA/QC has not been bypassed.</code></pre>
+
+  <h3>Its entry in <code>tools/gen_subagents.py</code></h3>
+<pre><code>ROLES = {
+    "senior-dev": {
+        "model": "sonnet",
+        "description": "Implements API, business logic, and UI wiring.",
+        "tools": "Read, Glob, Grep, Write, Edit, Bash",
+    },
+}</code></pre>
 
   <div class="callout warn">
-    <b>Caveat:</b> <code>tools.allow</code> / <code>tools.deny</code> are <i>prompt-level</i>. To <i>actually</i> block writes, extend <code>tools/hooks/check_write.py</code> (see <a href="#hooks">Hooks</a>). Prompts guide the model; hooks have teeth.
+    <b>Caveat:</b> <code>tools</code> decides which tools a role has, not which paths it may write. Paths in the prompt are guidance. To <i>actually</i> block writes, extend <code>tools/hooks/check_write.py</code> (see <a href="#hooks">Hooks</a>). Prompts guide the model; hooks have teeth.
   </div>
 </section>
 
@@ -1642,16 +1647,8 @@ python -m unittest discover -s tools/tests    # the scope rules, as tests</code>
   </div>
 
   <h3>Copy-paste template for a new role</h3>
-<pre><code>---
-role: &lt;role-slug&gt;
-display_name: "&lt;Human Name&gt;"
-owns: [glob, patterns]
-forbidden: [glob, patterns]
-output_format: |
-  &lt;markdown schema&gt;
----
-
-# &lt;Role Name&gt;
+<p class="prose">Save it as <code>harness/agents/&lt;slug&gt;.md</code>, then add the slug to <code>ROLES</code> in <code>tools/gen_subagents.py</code> (and to <code>tools/gen_cursor_rules.py</code> for Cursor). Do not use a line with only <code>---</code>: the generator drops everything after it.</p>
+<pre><code># &lt;Role Name&gt;
 
 ## Mission
 &lt;One sentence: what you exist to do.&gt;
@@ -1675,8 +1672,8 @@ output_format: |
 
   <h3>Pre-merge checklist for a role prompt</h3>
   <ul class="checks">
-    <li>Frontmatter parses with <code>python tools/lint.py</code> (no error).</li>
-    <li>Total file size &lt; 3KB; <code>owns</code> and <code>forbidden</code> paths are mutually exclusive.</li>
+    <li>The role is listed in <code>ROLES</code> in <code>tools/gen_subagents.py</code>.</li>
+    <li>Total file size &lt; 3KB for a lane role; what it owns and what it must not touch do not overlap.</li>
     <li>Hard rules are testable (an automated check could detect a violation).</li>
     <li>At least one input/output example is present and matches the declared format.</li>
     <li>Re-run <code>python tools/gen_subagents.py</code>; diff is intentional.</li>
@@ -1746,7 +1743,7 @@ def _forbidden(path):            # returns a reason to block, or None
     <div class="card">
       <div class="ico is-blue">{ }</div>
       <h3>Claude Code</h3>
-      <p>Emits <code>.claude/agents/&lt;role&gt;.md</code> &mdash; each role becomes a subagent with its own system prompt. The generator parses frontmatter.</p>
+      <p>Emits <code>.claude/agents/&lt;role&gt;.md</code> &mdash; each role becomes a subagent with its own system prompt. The generator adds the frontmatter.</p>
 <pre><code># Run
 python tools/gen_subagents.py
 
@@ -1757,31 +1754,28 @@ cat .claude/settings.json | jq .hooks</code></pre>
     <div class="card">
       <div class="ico is-blue">{ }</div>
       <h3>Cursor</h3>
-      <p>Emits <code>.cursor/rules/*.mdc</code> plus a top-level <code>.cursorrules</code>. Cursor merges rules by glob.</p>
+      <p>Emits <code>.cursor/rules/*.mdc</code>. The harness rule always applies; role rules are used on request.</p>
 <pre><code># Run
 python tools/gen_cursor_rules.py
 
 # Verify
-ls .cursor/rules/
-cat .cursorrules | head -30</code></pre>
+ls .cursor/rules/</code></pre>
     </div>
     <div class="card">
       <div class="ico is-blue">{ }</div>
       <h3>Codex CLI</h3>
-      <p>Codex reads <code>AGENTS.md</code> natively &mdash; the file just needs to sit at the repo root. Role prompts are inlined as <code>&lt;!-- role:slug --&gt;</code> sections.</p>
+      <p>Codex reads <code>AGENTS.md</code> natively &mdash; the file just needs to sit at the repo root. It points to the role prompts in <code>harness/agents/</code>. The hooks do not run there.</p>
 <pre><code># No generator needed; ensure:
 # 1. AGENTS.md at repo root
-# 2. memory/ folder
-# 3. Roles declared as &lt;!-- role:slug --&gt; sections</code></pre>
+# 2. harness/ and memory/ folders next to it</code></pre>
     </div>
     <div class="card">
       <div class="ico is-blue">{ }</div>
       <h3>OpenCode / Antigravite</h3>
-      <p>Compatible with <code>AGENTS.md</code>. No native subagent support &mdash; every role becomes a section in the merged system prompt.</p>
-<pre><code># Emit a merged file
-python tools/gen_opencode.py
-
-# Output: AGENTS.merged.md (commit at root)</code></pre>
+      <p>Compatible with <code>AGENTS.md</code>. Ask the agent to read the role prompt it should follow. The hooks do not run there.</p>
+<pre><code># No generator needed; ensure:
+# 1. AGENTS.md at repo root
+# 2. harness/ and memory/ folders next to it</code></pre>
     </div>
   </div>
 
@@ -1838,24 +1832,6 @@ jobs:
           <td>You</td>
           <td><code>check_write.py</code></td>
           <td>Set to <code>off</code> to disable the delivery-team write scope (<code>team_scope.py</code>). The <code>.env</code> / database denylist stays on.</td>
-        </tr>
-        <tr>
-          <td><code>HARNESS_DRY_RUN</code></td>
-          <td>You (CLI flag)</td>
-          <td>generator scripts, role prompts</td>
-          <td>If set to <code>1</code>, generators print to stdout instead of writing files. Useful for CI preview.</td>
-        </tr>
-        <tr>
-          <td><code>HARNESS_LOG_FILE</code></td>
-          <td>You</td>
-          <td>hooks</td>
-          <td>Override default log path (<code>~/.harness/hook.log</code>). Set to a per-repo path when running multiple harnesses.</td>
-        </tr>
-        <tr>
-          <td><code>HARNESS_VERBOSE</code></td>
-          <td>You</td>
-          <td>role prompts, generators</td>
-          <td>If set, role prompts emit extra context (file diffs, tool calls) in their output. Use for debug sessions.</td>
         </tr>
       </tbody>
     </table>
@@ -2057,7 +2033,7 @@ Author: &lt;role&gt;</code></pre>
         <tr>
           <td><b>2. Role prompt</b></td>
           <td>Wrong role chosen; owned paths ignored</td>
-          <td>YAML frontmatter broken; generator not re-run</td>
+          <td>Role missing from <code>ROLES</code>; generator not re-run</td>
           <td>Re-run the generator; open <code>.claude/agents/&lt;role&gt;.md</code> and check the output</td>
         </tr>
         <tr>
@@ -2136,19 +2112,6 @@ log.debug(f"role={role} path={path} decision={'BLOCK' if blocked else 'ALLOW'}")
 sys.exit(2 if blocked else 0)</code></pre>
   <p class="prose" style="margin-top:var(--s-3)">When debugging, <code>tail -f ~/.harness/hook.log</code> to watch the agent's hook calls in real time &mdash; which paths, blocked or allowed. With logs you can guess 80% of pipeline bugs.</p>
 
-  <h3>Dry-run mode</h3>
-<pre><code># Run the whole pipeline without writing real files
-HARNESS_DRY_RUN=1 python tools/dry_run.py "add search endpoint"
-
-# Output:
-# [1/5] Manager.plan           OK
-# [2/5] SeniorDev.implement    OK (3 files)
-# [3/5] QA.verify              OK (4 tests passed)
-# [4/5] DevOps.ci              OK
-# [5/5] Manager.close          SKIPPED (dry-run)
-
-# Files written to ./dry-run/ instead of ./src/</code></pre>
-  <p class="prose" style="margin-top:var(--s-3)">Use it to preview what the agent will do before granting write access. Also useful for cost benchmarking: run 5 times, measure tokens and wall-clock.</p>
 </section>
 
 <!-- =====================================================================
@@ -2234,7 +2197,7 @@ git commit -am "feat(hooks): block .tfstate writes"</code></pre>
         <li><b>One change, one commit.</b> New role &ne; new recipe &ne; typo fix.</li>
         <li><b>Includes evidence.</b> New role &rarr; output of the 3 probes. New hook &rarr; manual test command and expected output.</li>
         <li><b>ADR for architectural changes.</b> Adding a new CLI command &rarr; an ADR explaining why.</li>
-        <li><b>Frontmatter is valid.</b> <code>python tools/lint.py</code> passes before push.</li>
+        <li><b>Tests pass.</b> <code>python -m unittest discover -s tools/tests</code> before push.</li>
         <li><b>Commit message is Conventional.</b> <code>feat(agents): add security role</code>.</li>
       </ul>
     </div>
@@ -2250,37 +2213,6 @@ git commit -am "feat(hooks): block .tfstate writes"</code></pre>
     </div>
   </div>
 
-  <h3>Automatic prompt linter</h3>
-<pre><code># tools/lint.py
-import yaml, sys, pathlib
-
-errors = []
-for f in pathlib.Path("harness/agents").glob("*.md"):
-    text = f.read_text()
-    parts = text.split("---", 2)
-    if len(parts) &lt; 3:
-        errors.append(f"{f}: missing frontmatter")
-        continue
-    fm = yaml.safe_load(parts[1])
-    if len(text) &gt; 3072:
-        errors.append(f"{f}: prompt &gt; 3KB ({len(text)} bytes)")
-    if "owns" not in fm or "forbidden" not in fm:
-        errors.append(f"{f}: frontmatter must have owns + forbidden")
-
-if errors:
-    for e in errors: print("ERROR:", e)
-    sys.exit(1)
-print("lint OK")</code></pre>
-  <p class="prose" style="margin-top:var(--s-3)">Run <code>python tools/lint.py</code> before every commit. Or wire it into <code>pre-commit</code>:</p>
-<pre><code># .pre-commit-config.yaml
-repos:
-  - repo: local
-    hooks:
-      - id: harness-lint
-        name: harness prompt lint
-        entry: python tools/lint.py
-        language: python
-        pass_filenames: false</code></pre>
 </section>
 
   </main>

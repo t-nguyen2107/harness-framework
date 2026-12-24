@@ -4,11 +4,7 @@
 
 Plain Markdown prompts and small Python hooks. No runtime, no dependencies. The hooks run in Claude Code; the prompts, workflows and memory also work in Cursor and other CLIs.
 
-```text
-Agent runs:   rm db/app.sqlite
-Hook answers: Refusing to write to app.sqlite (live database file).
-              Do not work around this: ask the user to do it.
-```
+![Claude Code tries to write a SQLite file with the Write tool, then with a shell redirect. The hook blocks both.](./docs/demo.gif)
 
 A prompt that says "never touch the database" is a suggestion. A hook that exits with code 2 is a wall.
 
