@@ -68,7 +68,7 @@ class Install(unittest.TestCase):
 
     def test_full_keeps_changed_generated_and_hook_files(self):
         mine = [".claude/agents/dev.md", ".claude/skills/ci-local/SKILL.md", ".claude/skills/ci-local/extra.md",
-                "tools/gen_subagents.py"]
+                "memory/MEMORY.md"]
         for rel in mine:
             (self.app / rel).parent.mkdir(parents=True, exist_ok=True)
             (self.app / rel).write_text("raise SystemExit('mine')", encoding="utf-8")
@@ -77,6 +77,11 @@ class Install(unittest.TestCase):
         for rel in mine:
             self.assertEqual((self.app / rel).read_text(encoding="utf-8"), "raise SystemExit('mine')", rel)
         self.assertTrue((self.app / ".claude" / "agents" / "qa-qc.md").exists())
+        # The guides' next step, run inside the project, keeps them too.
+        done = subprocess.run([sys.executable, str(self.app / "tools" / "install.py")], capture_output=True)
+        self.assertNotEqual(done.stdout.find(b"dev.md"), -1, done.stderr)
+        for rel in mine[:3]:
+            self.assertEqual((self.app / rel).read_text(encoding="utf-8"), "raise SystemExit('mine')", rel)
 
     def test_full_twice_reports_nothing_kept(self):
         self.run_install("--full")
@@ -92,6 +97,24 @@ class Install(unittest.TestCase):
         (self.app / "tools").write_text("a file", encoding="utf-8")
         self.assertEqual(self.run_install("--full").returncode, 1)
         self.assertEqual([p.name for p in self.app.iterdir()], ["tools"])
+
+    def test_dot_claude_or_agents_as_a_file(self):
+        self.settings.parent.mkdir()
+        (self.settings.parent / "agents").write_text("a file", encoding="utf-8")
+        self.assertEqual(self.run_install("--full").returncode, 1)
+        self.assertEqual([p.name for p in self.app.iterdir()], [".claude"])
+        (self.settings.parent / "agents").unlink()
+        self.settings.parent.rmdir()
+        self.settings.parent.write_text("a file", encoding="utf-8")
+        done = self.run_install()
+        self.assertEqual(done.returncode, 1)
+        self.assertNotIn(b"Traceback", done.stderr)
+
+    def test_target_generator_is_not_run(self):
+        (self.app / "tools").mkdir()
+        (self.app / "tools" / "gen_subagents.py").write_text("raise SystemExit('mine')", encoding="utf-8")
+        self.assertEqual(self.run_install("--full").returncode, 0)
+        self.assertTrue((self.app / ".claude" / "agents" / "dev.md").exists())
 
     def test_non_ascii_path(self):
         self.app = self.app.rename(self.app.with_name("dự án"))

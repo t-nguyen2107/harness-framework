@@ -16,7 +16,7 @@ jobs:
       matrix:
         include:
           - { os: ubuntu-latest, python: "3.13" }
-          - { os: ubuntu-latest, python: "3.9" }
+          - { os: ubuntu-24.04, python: "3.9" }  # the oldest supported Python; newer images lack it
           - { os: macos-latest, python: "3.13" }
           - { os: windows-latest, python: "3.13" }
     runs-on: ${{ matrix.os }}

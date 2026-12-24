@@ -17,7 +17,6 @@ import bisect
 import re
 
 _HEREDOC = re.compile(r"(?<!<)<<(?!<)-?[ \t]*(?:'([^'\n]+)'|\"([^\"\n]+)\"|\\?([\w-]+))")
-_HEREDOC_TAIL = re.compile(r"[ \t)\"';]*$")
 _HERE_STRING = re.compile(r"@(['\"])[ \t]*\n")
 _SUBSHELL = re.compile(r"\$\(([^()]*)\)|`([^`]*)`")
 _ASSIGNMENT = re.compile(r"^\w+=")
@@ -61,7 +60,7 @@ def _drop_heredocs(command):
     ends = {}  # line -> where it occurs; a heredoc ends at a line equal to its delimiter
     for n, line in enumerate(lines):
         # <<- allows leading tabs; `EOF)"` closes the heredoc inside "$(cat <<EOF ...".
-        for text in {line, line.lstrip("\t"), _HEREDOC_TAIL.sub("", line)}:
+        for text in {line, line.lstrip("\t"), line.split(")")[0].rstrip()}:
             ends.setdefault(text, []).append(n)
     out, n = [], 0
     while n < len(lines):
@@ -71,10 +70,19 @@ def _drop_heredocs(command):
             at = bisect.bisect_right(closing, n)
             if at < len(closing):  # never closed: probably not a heredoc
                 n = closing[at]
-                line += _HEREDOC_TAIL.search(lines[n]).group()
+                _, paren, rest = lines[n].partition(")")
+                line += paren + rest
         out.append(_HEREDOC.sub(" ", line))
         n += 1
     return "\n".join(out)
+
+
+def _open_list(match):
+    # Lines of quoted text are list items; anything else is a command to check.
+    lines = [line.strip() for line in match.group(1).split("\n") if line.strip()]
+    if all(line[0] in "'\"" for line in lines):
+        return ", ".join(lines)
+    return "\n" + match.group(1) + "\n"
 
 
 def _simplify_powershell(command):
@@ -90,8 +98,8 @@ def _simplify_powershell(command):
         out += [command[i:m.start()], "text"]
         i = end + 3
     command = "".join(out) + command[i:]
-    command = re.sub(r"`(\n|.)", lambda m: {"\n": " ", '"': "", "'": ""}.get(m.group(1), m.group(1)), command)
-    return re.sub(r"@\(([^()]*)\)", lambda m: m.group(1).replace("\n", ","), command)
+    command = re.sub(r"`(\n|.)", lambda m: {"\n": " ", '"': ""}.get(m.group(1), m.group(1)), command)
+    return re.sub(r"@\(([^()]*)\)", _open_list, command)
 
 
 def _tokens(command, bash):

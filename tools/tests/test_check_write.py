@@ -62,6 +62,7 @@ SHELL_ALLOWED = [
     "git restore --staged .env", "git checkout main", "rm -rf build/*", "rm *.log", "cat <<< app.db",
     "cat > x <<EOF\nEOF is the marker\n  EOF\nrm app.db\nEOF", "cat > x <<'END DOC'\nrm app.db\nEND DOC",
     "rm .env.example*", "git checkout -b feature/x", "touch -r app.db x",
+    "git commit -m \"$(cat <<'EOF'\nA > .env\nEOF)\" && git push",
     "git commit -m \"$(cat <<'EOF'\ndon't > .env\nrm app.db\nEOF)\"", "cat > x <<EOF\nrm app.db\nEOF ",
 ]
 
@@ -110,7 +111,8 @@ class CheckWrite(unittest.TestCase):
                         "Copy-Item -Path a -Destination .env -Force", "cp .env.example .env",
                         "iwr https://example.com -OutFile .env", "New-Item -Path . -Name .env",
                         "Remove-Item @('.env','a')", "Remove-Item @('a', '.env')", "Remove-Item @(\n  'a'\n  '.env'\n)",
-                        "Set-Content -Path a.txt, .env -Value x", "Remove-Item -Force `\n .env",
+                        "Set-Content -Path a.txt, .env -Value x",
+                        "$x = @(\nRemove-Item .env\n)", "Write-Host 'x`'; rm .env", "Remove-Item -Force `\n .env",
                         "git commit -m @'\nhi\n'@\nRemove-Item .env"):
             with self.subTest(command):
                 self.assertEqual(shell(command, "PowerShell"), 2)
@@ -125,7 +127,7 @@ class CheckWrite(unittest.TestCase):
     def test_long_input_is_fast(self):
         # Quadratic work here would hit the hook timeout, and a timeout does not block.
         start = time.monotonic()
-        for body in ("cout << x << endl;\n" * 6000, "<<a\n" * 25000, "<<a\na\n" * 15000, "x " * 50000 + "\n"):
+        for body in ("cout << x << endl;\n" * 6000, "<<a\n" * 25000, "<<a\na\n" * 15000, "<<a\n" + " " * 100000 + "x\n", "x " * 50000 + "\n"):
             self.assertEqual(shell(body + "rm app.db"), 2)
         self.assertLess(time.monotonic() - start, 10)
 

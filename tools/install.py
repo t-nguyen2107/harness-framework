@@ -4,8 +4,9 @@
   python tools/install.py ../my-app --full   the hook, roles, workflows and memory
   python tools/install.py                    wire this repo itself
 
-Safe to run again: it updates the hook and keeps your other settings. In --full
-mode a file that already exists is never overwritten. The last step sends two
+Safe to run again: it keeps your other settings and updates the hook in
+.claude/hooks/harness. With --full, or inside a project, a file that already
+exists is never overwritten: the ones that differ are listed. The last step sends two
 test calls to the installed hook and fails if either is not blocked.
 """
 
@@ -46,6 +47,8 @@ def find_python():
 
 
 def load_settings(path):
+    if path.parent.is_file() or path.is_dir():
+        raise InstallError(str(path) + " cannot be written: check what .claude is in your project.")
     if not path.exists():
         return {}
     try:
@@ -95,13 +98,15 @@ def full_files():
             yield rel, content
 
 
-def add_files(target, files):
-    """Write the files that do not exist yet. Returns those that exist and differ."""
-    files = list(files)
-    for rel, _ in files:  # look before writing anything
+def check_free(target, paths):
+    for rel in paths:
         dst = target / rel
         if dst.is_dir() or any(p.is_file() for p in dst.parents):
             raise InstallError("A file or folder in your project is in the way of " + rel + ".")
+
+
+def add_files(target, files):
+    """Write the files that do not exist yet. Returns those that exist and differ."""
     kept = []
     for rel, content in files:
         dst = target / rel
@@ -145,15 +150,20 @@ def install(target, full):
     settings_path = target / ".claude" / "settings.json"
     settings = load_settings(settings_path)  # before anything is written
     check_hooks_enabled(target, settings)
-    if target == ROOT:
+    if target == ROOT or full:
         hook_dir = "tools/hooks"
-        subprocess.run([sys.executable, str(ROOT / "tools" / "gen_subagents.py")], check=True)
-    elif full:
-        hook_dir = "tools/hooks"
-        kept = add_files(target, full_files())
-        kept += add_files(target, generated_files(target))
+        files = [] if target == ROOT else list(full_files())
+        check_free(target, [rel for rel, _ in files] + [".claude/" + d + "/x" for d in ("agents", "rules", "skills")])
+        kept = add_files(target, files)
+        generated = generated_files(target)
+        check_free(target, [rel for rel, _ in generated])
+        kept += add_files(target, generated)
         if kept:
             print("Kept your version of: " + ", ".join(kept))
+        if any(rel.startswith("tools/hooks/") for rel in kept):
+            print("Your hook files differ from this version. To update one, delete it and run this again.")
+        if any(rel.startswith(".claude/") for rel in kept):
+            print("To replace the kept .claude files, run tools/gen_subagents.py in the project.")
         if "AGENTS.md" in kept:
             print("Add what you need from " + str(ROOT / "AGENTS.md") + " to your AGENTS.md yourself.")
     else:
