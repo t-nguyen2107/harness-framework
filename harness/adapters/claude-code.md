@@ -72,4 +72,4 @@ only their `.team/` files. It covers Write / Edit, not shell commands. Disable w
 ```bash
 python tools/gen_subagents.py    # reads harness/agents/*.md + workflows/team.md, writes .claude/agents/*.md + .claude/rules/team-coordinator.md
 ```
-Re-run after editing a role prompt. Idempotent.
+It also copies `harness/skills/*` to `.claude/skills/`. Re-run after editing a role prompt or a skill. Idempotent.

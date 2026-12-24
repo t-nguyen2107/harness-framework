@@ -1,8 +1,9 @@
 """Generate Claude Code subagents from the harness role prompts.
 
-Reads:  harness/agents/*.md, harness/workflows/team.md
+Reads:  harness/agents/*.md, harness/workflows/team.md, harness/skills/*/
 Writes: .claude/agents/*.md  (subagent definitions with frontmatter)
         .claude/rules/team-coordinator.md  (team workflow, path-scoped rule)
+        .claude/skills/<name>/  (copies of harness/skills)
 
 Why a generator: the harness is the single source of truth. Subagents are a
 derived artifact for one specific CLI (Claude Code). Hand-writing them would
@@ -14,6 +15,7 @@ Run from the framework root:   python tools/gen_subagents.py
 from __future__ import annotations
 
 import re
+import shutil
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -41,6 +43,9 @@ ROLES = {
 # session touches .team/ files, so ordinary sessions are not affected.
 WORKFLOW_SRC = ROOT / "harness" / "workflows" / "team.md"
 RULE_OUT = ROOT / ".claude" / "rules" / "team-coordinator.md"
+
+SKILLS_SRC = ROOT / "harness" / "skills"
+SKILLS_OUT = ROOT / ".claude" / "skills"
 
 
 def en_section(text: str) -> str:
@@ -82,6 +87,12 @@ def main() -> int:
         rule += WORKFLOW_SRC.read_text(encoding="utf-8").strip() + "\n"
         RULE_OUT.write_text(rule, encoding="utf-8")
         print("Wrote rule: .claude/rules/team-coordinator.md")
+    skills = [p.parent for p in sorted(SKILLS_SRC.glob("*/SKILL.md"))]
+    for src in skills:
+        # Only this skill's own folder is replaced; other skills stay untouched.
+        shutil.rmtree(SKILLS_OUT / src.name, ignore_errors=True)
+        shutil.copytree(src, SKILLS_OUT / src.name)
+    print("Copied " + str(len(skills)) + " skills: " + ", ".join(p.name for p in skills))
     return 0
 
 

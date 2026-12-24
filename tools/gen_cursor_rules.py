@@ -1,6 +1,6 @@
 """Generate Cursor rules from the harness role prompts.
 
-Reads:  harness/agents/*.md
+Reads:  harness/agents/*.md, harness/skills/*/SKILL.md
 Writes: .cursor/rules/*.mdc  (Cursor rule files with frontmatter)
 
 Run from the framework root:   python tools/gen_cursor_rules.py
@@ -14,6 +14,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "harness" / "agents"
 OUT = ROOT / ".cursor" / "rules"
+SKILLS_SRC = ROOT / "harness" / "skills"
 
 ROOT_DESC = "Harness root contract - read AGENTS.md and follow role/workflow rules."
 
@@ -79,6 +80,16 @@ def main() -> int:
             render_mdc(desc, meta["globs"], False, body, slug), encoding="utf-8"
         )
         written.append(slug)
+
+    # A skill becomes a description-matched rule that points at the source, so
+    # links to its reference files keep working.
+    for src in sorted(SKILLS_SRC.glob("*/SKILL.md")):
+        name = src.parent.name
+        found = re.search(r"^description: (.+)$", src.read_text(encoding="utf-8"), re.M)
+        fm = "---\ndescription: " + (found.group(1) if found else name) + "\nalwaysApply: false\n---\n\n"
+        body = "Read and follow `harness/skills/" + name + "/SKILL.md`.\n"
+        (OUT / ("skill-" + name + ".mdc")).write_text(fm + body, encoding="utf-8")
+        written.append("skill-" + name)
 
     print("Wrote " + str(len(written)) + " cursor rules: " + ", ".join(written))
     return 0
