@@ -13,7 +13,7 @@ A request to deploy, release, go live, switch a domain, or move to another host.
 | # | Role | Action | Gate to next |
 |---|------|--------|--------------|
 | 1 | DevOps | Name the target: environment, account, URL, data store, and what must **not** change. | The user confirms the account and the target. |
-| 2 | DevOps | List every variable the app reads; check each is passed at build time, at runtime and in CI. | No variable is missing in any place. |
+| 2 | DevOps | Audit dependencies (`harness/rules/dependencies.md`). List every variable the app reads; check each is passed at build time, at runtime and in CI. | No serious hole open; no variable missing in any place. |
 | 3 | User | Enter secrets directly into the secret store. | All names present (names only; values are never shown). |
 | 4 | DevOps | Export what a rollback needs: data, DNS records, current version. | A real backup run produced a file with the expected counts. |
 | 5 | Manager | Ask for release approval, stating commit, target and side effects (live mail, costs, visibility). | Explicit yes for **this** release. |

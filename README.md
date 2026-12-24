@@ -12,6 +12,7 @@ A **prompt + hook overlay** that turns any coding agent into a role-based, multi
 |---|---|---|
 | Understand the framework before using it | [**Learning Guide**](https://t-nguyen2107.github.io/harness-framework/LEARNING_GUIDE.html) | 30 min read |
 | Wire it into your CLI, write roles, build hooks | [**Developer Guide**](https://t-nguyen2107.github.io/harness-framework/DEV_GUIDE.html) | 30 min read + run |
+| Stop paying for CI on every push | [**Local CI**](#-local-ci) | 5 min setup |
 | Just see what the code looks like | [`harness/agents/`](./harness/agents/) | 5 min skim |
 
 Both guides are standalone HTML — open them in any browser, no build step.
@@ -25,6 +26,7 @@ Both guides are standalone HTML — open them in any browser, no build step.
 - **A delivery team** (product, lead, pm, qalead, dev, qa) with a file-based board in `.team/`: small tasks, up to 4 parallel devs on cheap models, independent review, resumable from any CLI. See the [Team guide](./docs/TEAM_GUIDE.md).
 - **A safety hook** that blocks writes to `.env`, `.dev.vars`, private keys, `*.db`, `*.sqlite` — exit 2, machine-enforced, not prompt-soft.
 - **Local CI**: `tools/ci_local.sh` runs your gates on your machine and posts the status branch protection waits for, so private repos stop paying for a hosted run on every push. See the [`ci-local` skill](./harness/skills/ci-local/SKILL.md).
+- **7 binding rules**: safety, verification, dependencies, CI, commits, code style, memory. See [Rules at a glance](#-rules-at-a-glance).
 - **Versioned memory**: `memory/MEMORY.md` index + `decisions/`, `conventions/`, `learnings/` — read at session start, written at session end.
 - **CLI-portable**: same prompts drive Claude Code, Cursor, Codex, OpenCode. Swap CLIs without losing memory.
 - **No new runtime, no new dependency**. It steers an existing model; it does not become one.
@@ -72,7 +74,7 @@ harness-framework/
 ├── harness/               # orchestration layer (source of truth)
 │   ├── agents/            # 6 lane roles + 6 delivery-team roles (.md)
 │   ├── workflows/         # feature / bugfix / explore / release / team
-│   ├── rules/             # ci / code-style / commit / memory / safety / verification
+│   ├── rules/             # ci / code-style / commit / dependencies / memory / safety / verification
 │   ├── skills/            # procedures loaded on demand: ci-local
 │   └── adapters/          # per-CLI mapping (claude-code / cursor)
 ├── memory/                # second brain (versioned)
@@ -93,7 +95,43 @@ harness-framework/
     └── TEAM_GUIDE.md      # delivery team: install, kickoff prompt, per-CLI notes
 ```
 
-**Read order for every session:** `AGENTS.md` → `memory/MEMORY.md` → relevant ADRs → your role prompt.
+**Read order for every session:** `AGENTS.md` → `memory/MEMORY.md` → relevant ADRs → your role prompt → the matching workflow.
+
+---
+
+## 📏 Rules at a glance
+
+| Rule | In one line |
+|---|---|
+| [`safety`](./harness/rules/safety.md) | Ask before anything irreversible. Approval to merge is not approval to release. No secrets in chat or git. |
+| [`verification`](./harness/rules/verification.md) | Done means observed. A guess is labelled a guess. Say what a check does not cover. |
+| [`dependencies`](./harness/rules/dependencies.md) | Serious holes patched in 48 hours, minor updates monthly, majors planned, supported LTS runtimes. |
+| [`ci`](./harness/rules/ci.md) | One list of gates. Private repos run pull request gates locally. A green status is earned. |
+| [`commit`](./harness/rules/commit.md) | Conventional, atomic, one role per commit. |
+| [`code-style`](./harness/rules/code-style.md) | Small files, comments that say why. |
+| [`memory`](./harness/rules/memory.md) | Read first, update instead of duplicating, never store what git records. |
+
+---
+
+## 💸 Local CI
+
+Hosted CI minutes cost money in a private repo, and a failed payment stops deploys and backups too. Run the gates on your machine and post the status branch protection waits for:
+
+```bash
+cat > .ci-local <<'GATES'
+lint: npm run lint
+test: npm test
+build [slow]: npm run build
+GATES
+
+tools/ci_local.sh --list    # show the gates
+tools/ci_local.sh --fast    # quick feedback, posts nothing
+tools/ci_local.sh           # every gate, posts the commit status `ci`
+```
+
+Any language works: a gate is a name and a command. Needs `bash`, `git`, and `gh` for posting. The status is posted only for a clean, pushed commit.
+
+Setup (workflow trigger, branch protection) and when **not** to use it: [`ci-local` skill](./harness/skills/ci-local/SKILL.md). Prices and ten ways to spend fewer minutes: [Actions cost](./harness/skills/ci-local/actions-cost.md). Public repos: keep hosted runners, they are free.
 
 ---
 

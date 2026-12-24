@@ -63,6 +63,7 @@ See `harness/rules/`. Condensed:
 - `safety.md` — don't delete others' files; don't skip tests; don't commit secrets; report honestly.
 - `verification.md` — done means observed; a guess is labelled a guess; name what a check does not cover.
 - `ci.md` — one gate list; private repos run PR gates locally; a green status is earned, never posted by hand.
+- `dependencies.md` — serious holes patched in 48 hours; minor updates monthly; majors planned; supported LTS runtimes.
 
 ## 5. Workflows
 
