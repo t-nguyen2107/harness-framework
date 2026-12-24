@@ -27,6 +27,7 @@ Any other agent, and any project without a .team/ folder, is not restricted.
 from __future__ import annotations
 
 import os
+import posixpath
 import re
 from pathlib import Path
 
@@ -58,12 +59,13 @@ def _in_progress(text):
 
 def _clean(entry):
     """A listed path as a comparable prefix, or None for template placeholders."""
-    entry = entry.strip()
+    entry = entry.strip().replace("\\", "/")
     if not entry or "<" in entry:
         return None
     if entry.endswith("/**"):
         entry = entry[:-2]  # keep the trailing slash
-    return os.path.normpath(entry) + ("/" if entry.endswith("/") else "")
+    # posixpath: check() compares with "/" paths, on Windows too.
+    return posixpath.normpath(entry) + ("/" if entry.endswith("/") else "")
 
 
 def _task_files(text):
