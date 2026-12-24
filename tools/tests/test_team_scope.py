@@ -51,7 +51,7 @@ class TeamScopeCase(unittest.TestCase):
         self.root = Path(self._tmp.name).resolve()
         for d in ("stories", "tasks", "testcases"):
             (self.root / ".team" / d).mkdir(parents=True)
-        (self.root / ".team" / "board.md").write_text("# Board\n")
+        (self.root / ".team" / "board.md").write_text("# Board\n", encoding="utf-8")
         self.task(1, "in-progress", "src/api/a.py", "tests/test_a.py")
         self.task(2, "todo", "src/api/b.py", "tests/test_b.py")
         self.tc(1, "in-progress", "tests/test_tc1_flow.py", "`tests/helpers/flow.py`")
@@ -62,12 +62,12 @@ class TeamScopeCase(unittest.TestCase):
 
     def task(self, n, status, a, b):
         (self.root / ".team" / "tasks" / f"TASK-{n}.md").write_text(
-            TASK.format(n=n, status=status, a=a, b=b)
+            TASK.format(n=n, status=status, a=a, b=b), encoding="utf-8"
         )
 
     def tc(self, n, status, test, helpers):
         (self.root / ".team" / "testcases" / f"TC-{n}.md").write_text(
-            TC.format(n=n, status=status, test=test, helpers=helpers)
+            TC.format(n=n, status=status, test=test, helpers=helpers), encoding="utf-8"
         )
 
     def check(self, role, rel):
@@ -194,7 +194,7 @@ class HookEndToEnd(TeamScopeCase):
         env.update(env_extra or {})
         return subprocess.run(
             [sys.executable, str(ROOT / "tools" / "hooks" / "check_write.py")],
-            input=json.dumps(payload), capture_output=True, text=True, env=env,
+            input=json.dumps(payload), capture_output=True, encoding="utf-8", env=env,
         )
 
     def payload(self, rel, **extra):

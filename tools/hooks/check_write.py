@@ -1,5 +1,9 @@
 """PreToolUse hook (Claude Code): block writes to forbidden paths.
 
+Covers the file tools (Write / Edit / NotebookEdit) and, best effort, shell
+commands that write, move or delete such a file — see shell_guard.py for what
+the shell check does not cover.
+
 Reads the tool-call JSON from stdin. Exits 0 to allow, 2 to block
 (stderr is shown to the agent).
 
@@ -15,18 +19,20 @@ HARNESS_TEAM_SCOPE=off to disable that check only.
 
 This is the first tooth of the harness. Extend the denylist here.
 
-Wire it in .claude/settings.json with matcher Write|Edit|NotebookEdit and
+Wire it in .claude/settings.json with matcher Write|Edit|NotebookEdit|Bash|PowerShell and
 command:  python "${CLAUDE_PROJECT_DIR}/tools/hooks/check_write.py"
 """
 
 from __future__ import annotations
 
+import fnmatch
 import json
 import os
 import re
 import sys
 from pathlib import Path
 
+import shell_guard
 import team_scope
 
 
@@ -35,7 +41,7 @@ DATABASE = re.compile(r"\.(db|sqlite3?)(-(wal|shm|journal))?$", re.IGNORECASE)
 
 
 def _forbidden(path_str):
-    name = Path(path_str).name
+    name = Path(path_str).name.lower()  # .ENV is .env on Windows and macOS
     if name == ".env":
         return "Refusing to write to .env (secrets). Use .env.example."
     if name.startswith(".env.") and not name.endswith(".example"):
@@ -49,12 +55,40 @@ def _forbidden(path_str):
     return None
 
 
+def _forbidden_in_shell(command, tool_name):
+    # In PowerShell a backslash separates folders; in Bash it escapes.
+    for target in shell_guard.targets(command, bash=tool_name != "PowerShell"):
+        name = re.split(r"[\\/]", target)[-1]
+        names = [name]
+        if any(c in name for c in "*?["):
+            # `rm .env*` and `rm app.db*` would take .env, app.db and app.db-wal along.
+            names += [name.replace("*", ""), name.replace("*", "wal")]
+            if name.startswith("."):
+                names += [n for n in (".env", ".dev.vars") if fnmatch.fnmatch(n, name)]
+        for candidate in names:
+            reason = _forbidden(candidate)
+            if reason:
+                return reason + " Do not work around this: ask the user to do it."
+    return None
+
+
 def main() -> int:
+    # Windows defaults to a legacy code page. Reading the call with it fails on
+    # some non-English text, and a call we cannot read is a call we let through.
+    if hasattr(sys.stderr, "reconfigure"):
+        sys.stderr.reconfigure(encoding="utf-8")
     try:
-        data = json.load(sys.stdin)
+        data = json.loads(sys.stdin.buffer.read().decode("utf-8", "replace"))
     except Exception:
         return 0
-    file_path = (data.get("tool_input") or {}).get("file_path", "")
+    tool_input = data.get("tool_input") or {}
+    if tool_input.get("command"):
+        reason = _forbidden_in_shell(tool_input["command"], data.get("tool_name"))
+        if reason:
+            print(reason, file=sys.stderr)
+            return 2
+        return 0
+    file_path = tool_input.get("file_path") or tool_input.get("notebook_path") or ""
     if not file_path:
         return 0
     reason = _forbidden(file_path)

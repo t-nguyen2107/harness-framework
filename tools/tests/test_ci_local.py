@@ -16,6 +16,8 @@ import unittest
 from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parents[2] / "tools" / "ci_local.sh"
+# Full path: on Windows a bare "bash" starts WSL, not the Git Bash on PATH.
+BASH = shutil.which("bash")
 FAKE_GH = """#!/usr/bin/env bash
 if [ "$1" = repo ]; then echo owner/repo; exit 0; fi
 if [ "$1" = api ]; then
@@ -25,7 +27,7 @@ fi
 """
 
 
-@unittest.skipUnless(shutil.which("bash") and shutil.which("git"), "needs bash and git")
+@unittest.skipUnless(BASH and shutil.which("git"), "needs bash and git")
 class CiLocal(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
@@ -34,7 +36,7 @@ class CiLocal(unittest.TestCase):
         self.repo, self.log = tmp / "repo", tmp / "gh.log"
         (tmp / "bin").mkdir()
         gh = tmp / "bin" / "gh"
-        gh.write_text(FAKE_GH)
+        gh.write_text(FAKE_GH, newline="\n")
         gh.chmod(0o755)
         self.env = {
             **os.environ,
@@ -52,7 +54,7 @@ class CiLocal(unittest.TestCase):
         subprocess.run(["git", *who, *args], cwd=self.repo, env=self.env, check=True, capture_output=True)
 
     def commit(self, gates, push=True):
-        (self.repo / ".ci-local").write_text(gates)
+        (self.repo / ".ci-local").write_text(gates, newline="\n")
         self.git("add", "-A")
         self.git("commit", "-qm", "gates")
         if push:
@@ -60,7 +62,7 @@ class CiLocal(unittest.TestCase):
 
     def ci(self, *flags):
         return subprocess.run(
-            ["bash", str(SCRIPT), *flags], cwd=self.repo, env=self.env, text=True, capture_output=True
+            [BASH, str(SCRIPT), *flags], cwd=self.repo, env=self.env, encoding="utf-8", capture_output=True
         )
 
     def states(self):
