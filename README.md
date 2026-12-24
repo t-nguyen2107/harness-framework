@@ -13,7 +13,7 @@ A prompt that says "never touch the database" is a suggestion. A hook that exits
 
 ## 🚀 Install
 
-You need Python 3.8 or newer and Claude Code. On macOS and Linux, type `python3` instead of `python`.
+You need Python 3.9 or newer and Claude Code. On macOS and Linux, type `python3` instead of `python`.
 
 ```bash
 git clone https://github.com/t-nguyen2107/harness-framework.git
@@ -40,17 +40,17 @@ It checks the Write and Edit tools and direct shell commands in Bash and PowerSh
 
 ### What it does not stop
 
-It guards against mistakes; it is not a sandbox. It does not see inside scripts (`python cleanup.py`), paths built at run time (`rm $FILE`), whole directories (`rm -rf db/`), or SQL sent through a client. Keep backups.
+It guards against mistakes; it is not a sandbox. It does not see inside scripts (`python cleanup.py`), paths built at run time (`rm $FILE`), whole directories or broad wildcards (`rm -rf db/`, `rm app.*`), or SQL sent through a client. Keep backups.
 
 It also stops the agent from creating `.env` for you. Copy `.env.example` yourself.
 
-To block more files, add a check to `_forbidden()` in [`check_write.py`](./tools/hooks/check_write.py) and run the installer again.
+To block more files, add a check to `_forbidden()` in [`check_write.py`](./tools/hooks/check_write.py) in your clone and run the installer again.
 
 ---
 
 ## 🧩 Optional: the full harness
 
-Add `--full` to also install a way of working. A file you already have is never overwritten.
+Add `--full` to also install a way of working. A file you already have is never overwritten; the installer lists the ones that differ.
 
 ```bash
 python harness-framework/tools/install.py path/to/your-project --full

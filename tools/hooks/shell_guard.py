@@ -6,7 +6,7 @@ Called by check_write.py for Bash / PowerShell tool calls, so that
 This is a best-effort guard against mistakes, not a sandbox. Not covered:
   - scripts and interpreters   python -c "os.remove('app.db')", make clean
   - paths built at run time    f=app.db; rm $f     rm app.{db,log}
-  - whole directories          rm -rf db/
+  - whole directories          rm -rf db/          rm app.*
   - SQL run by a client        sqlite3 app.db "DROP TABLE users"
   - a script on stdin          bash <<EOF ... EOF
 """
@@ -17,6 +17,7 @@ import bisect
 import re
 
 _HEREDOC = re.compile(r"(?<!<)<<(?!<)-?[ \t]*(?:'([^'\n]+)'|\"([^\"\n]+)\"|\\?([\w-]+))")
+_HEREDOC_TAIL = re.compile(r"[ \t)\"';]*$")
 _HERE_STRING = re.compile(r"@(['\"])[ \t]*\n")
 _SUBSHELL = re.compile(r"\$\(([^()]*)\)|`([^`]*)`")
 _ASSIGNMENT = re.compile(r"^\w+=")
@@ -59,7 +60,8 @@ def _drop_heredocs(command):
     lines = command.replace("\r\n", "\n").split("\n")
     ends = {}  # line -> where it occurs; a heredoc ends at a line equal to its delimiter
     for n, line in enumerate(lines):
-        for text in {line, line.lstrip("\t")}:  # <<- allows leading tabs
+        # <<- allows leading tabs; `EOF)"` closes the heredoc inside "$(cat <<EOF ...".
+        for text in {line, line.lstrip("\t"), _HEREDOC_TAIL.sub("", line)}:
             ends.setdefault(text, []).append(n)
     out, n = [], 0
     while n < len(lines):
@@ -69,6 +71,7 @@ def _drop_heredocs(command):
             at = bisect.bisect_right(closing, n)
             if at < len(closing):  # never closed: probably not a heredoc
                 n = closing[at]
+                line += _HEREDOC_TAIL.search(lines[n]).group()
         out.append(_HEREDOC.sub(" ", line))
         n += 1
     return "\n".join(out)
@@ -87,8 +90,8 @@ def _simplify_powershell(command):
         out += [command[i:m.start()], "text"]
         i = end + 3
     command = "".join(out) + command[i:]
-    command = re.sub(r"`(\n|.)", lambda m: " " if m.group(1) == "\n" else m.group(1), command)
-    return re.sub(r"@\(([^()]*)\)", r"\1", command)
+    command = re.sub(r"`(\n|.)", lambda m: {"\n": " ", '"': "", "'": ""}.get(m.group(1), m.group(1)), command)
+    return re.sub(r"@\(([^()]*)\)", lambda m: m.group(1).replace("\n", ","), command)
 
 
 def _tokens(command, bash):
@@ -238,6 +241,9 @@ def _command_targets(words, bash):
         return _git_targets(args)
     if not bash:
         return _powershell_targets(name, args)
+    if name == "touch" and "-r" in args:  # the file after -r is only read
+        at = args.index("-r")
+        return [a for a in args[:at] + args[at + 2:] if not a.startswith("-")]
     if name in _ALL_ARGS:
         return files
     if name in _LAST_ARG:

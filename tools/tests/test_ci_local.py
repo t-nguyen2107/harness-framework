@@ -36,7 +36,7 @@ class CiLocal(unittest.TestCase):
         self.repo, self.log = tmp / "repo", tmp / "gh.log"
         (tmp / "bin").mkdir()
         gh = tmp / "bin" / "gh"
-        gh.write_text(FAKE_GH, newline="\n")
+        gh.write_bytes(FAKE_GH.encode())
         gh.chmod(0o755)
         self.env = {
             **os.environ,
@@ -54,7 +54,7 @@ class CiLocal(unittest.TestCase):
         subprocess.run(["git", *who, *args], cwd=self.repo, env=self.env, check=True, capture_output=True)
 
     def commit(self, gates, push=True):
-        (self.repo / ".ci-local").write_text(gates, newline="\n")
+        (self.repo / ".ci-local").write_bytes(gates.encode())
         self.git("add", "-A")
         self.git("commit", "-qm", "gates")
         if push:

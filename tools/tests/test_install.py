@@ -61,10 +61,53 @@ class Install(unittest.TestCase):
         done = self.run_install("--full")
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertEqual((self.app / "AGENTS.md").read_text(encoding="utf-8"), "mine")
-        self.assertIn(b"Kept your existing files: AGENTS.md", done.stdout)
+        self.assertIn(b"Kept your version of: AGENTS.md", done.stdout)
         self.assertTrue((self.app / ".claude" / "agents" / "qa-qc.md").exists())
         self.assertNotIn("ADR-0", (self.app / "memory" / "MEMORY.md").read_text(encoding="utf-8"))
         self.assertEqual([p.name for p in (self.app / "memory" / "decisions").glob("0*")], ["000-template.md"])
+
+    def test_full_keeps_changed_generated_and_hook_files(self):
+        mine = [".claude/agents/dev.md", ".claude/skills/ci-local/SKILL.md", ".claude/skills/ci-local/extra.md",
+                "tools/gen_subagents.py"]
+        for rel in mine:
+            (self.app / rel).parent.mkdir(parents=True, exist_ok=True)
+            (self.app / rel).write_text("raise SystemExit('mine')", encoding="utf-8")
+        done = self.run_install("--full")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        for rel in mine:
+            self.assertEqual((self.app / rel).read_text(encoding="utf-8"), "raise SystemExit('mine')", rel)
+        self.assertTrue((self.app / ".claude" / "agents" / "qa-qc.md").exists())
+
+    def test_full_twice_reports_nothing_kept(self):
+        self.run_install("--full")
+        self.assertNotIn(b"Kept", self.run_install("--full").stdout)
+
+    def test_foreign_hook_script_at_our_path_is_not_a_success(self):
+        (self.app / "tools" / "hooks").mkdir(parents=True)
+        (self.app / "tools" / "hooks" / "check_write.py").write_text("", encoding="utf-8")
+        self.assertEqual(self.run_install("--full").returncode, 1)
+        self.assertFalse(self.settings.exists())
+
+    def test_file_in_the_way_stops_before_writing(self):
+        (self.app / "tools").write_text("a file", encoding="utf-8")
+        self.assertEqual(self.run_install("--full").returncode, 1)
+        self.assertEqual([p.name for p in self.app.iterdir()], ["tools"])
+
+    def test_non_ascii_path(self):
+        self.app = self.app.rename(self.app.with_name("dự án"))
+        done = self.run_install()
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("dự án", done.stdout.decode("utf-8"))
+
+    def test_disabled_hooks_are_not_a_success(self):
+        self.write_settings('{"disableAllHooks": true}')
+        self.assertEqual(self.run_install().returncode, 1)
+
+    def test_similar_script_names_are_kept(self):
+        self.write_settings(json.dumps({"hooks": {"PreToolUse": [
+            {"matcher": "Write", "hooks": [{"type": "command", "command": "python my/precheck_write.py"}]}]}}))
+        self.assertEqual(self.run_install().returncode, 0)
+        self.assertEqual(len(self.hook_groups()), 2)
 
     def test_missing_folder_fails(self):
         self.app.rmdir()
