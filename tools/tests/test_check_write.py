@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import subprocess
 import sys
+import time
 import unittest
 from pathlib import Path
 
@@ -34,12 +35,26 @@ SHELL_BLOCKED = [
     "bash -c 'rm app.db'", 'echo "$(rm app.db)"', "FOO=1 rm app.db", "git rm .env",
     "curl -o .env https://example.com/x", "if true; then rm app.db; fi", "echo 'Đã xoá'; rm app.db",
 ]
+SHELL_BLOCKED += [
+    "cp .env.example .env 2>/dev/null", "cp .env.example .env 2>&1", "ln -sf /tmp/x .env 2>/dev/null",
+    r'rm "C:\app\.env"', r'echo A=1 > "C:\app\.env"',
+    "rm -f app.db*", "rm *.db*", "rm app.sqlite*", "rm app.db-*",
+    "curl -so .env https://example.com", "wget -qO .env https://example.com", "curl --output=.env x",
+    "git restore .env", "git checkout -- .env", "git -C . rm .env", "sudo -u root rm app.db",
+    "sudo -n rm app.db", "timeout 5 rm app.db", "cmd //c del .env", "rm .ENV",
+    "powershell -Command \"Remove-Item .env\"", "cat <<'A' > x\nhi\nA\nrm app.db",
+    'echo "a << b"\nrm app.db',
+]
 SHELL_ALLOWED = [
     "ls -la", "cat .env.example", "sqlite3 app.db 'select 1'", "cp app.db backup/", "rm notes.txt",
     "cp .env.example .env.local.example", "npm test 2>&1 | tee out.log", "npm test > /dev/null 2>&1",
     "grep '>' app.db", "echo 'rm app.db'", "ls # rm app.db", "git rm --cached .env",
     "sed -i 's/x/app.db/' README.md", "sed -n 1p app.db", "find . -name '*.db'", "wc -l < app.db",
     "git commit -m \"$(cat <<'EOF'\nfix: don't let\nrm app.db\nEOF\n)\"", "echo 'unclosed",
+    r'git commit -m "docs: say \`rm app.db\` is blocked"', r'echo "\$(rm app.db)"',
+    "cat > x.md <<'END-DOC'\nrm app.db\nEND-DOC", "cat > x.md <<\\EOF\nrm app.db\nEOF",
+    "find . -name '*.log' -not -name '*.db' -delete", "perl -MDigest::MD5 -ne 1 x.db",
+    "git restore --staged .env", "git checkout main", "rm -rf build/*", "rm *.log", "cat <<< app.db",
 ]
 
 
@@ -82,10 +97,27 @@ class CheckWrite(unittest.TestCase):
 
     def test_powershell(self):
         for command in (r"Remove-Item C:\app\.env", r"del .\app.db", "'x' | Out-File .env",
-                        "Set-Content -Path .env -Value x", "'x' > .env"):
+                        "Set-Content -Path .env -Value x", "'x' > .env", "Remove-Item .env,notes.txt",
+                        "Copy-Item .env.example .env -ErrorAction Stop", "ls | % {Remove-Item .env}",
+                        "Copy-Item -Path a -Destination .env -Force", "cp .env.example .env",
+                        "iwr https://example.com -OutFile .env", "New-Item -Path . -Name .env"):
             with self.subTest(command):
                 self.assertEqual(shell(command, "PowerShell"), 2)
-        self.assertEqual(shell(r"Get-Content C:\app\.env.example", "PowerShell"), 0)
+        for command in (r"Get-Content C:\app\.env.example", "Add-Content .gitignore '.env'",
+                        "Add-Content -Path .gitignore -Value '*.db'", "Copy-Item app.db backup",
+                        "Set-Content .gitignore '.env', '*.db'"):
+            with self.subTest(command):
+                self.assertEqual(shell(command, "PowerShell"), 0)
+
+    def test_long_input_is_fast(self):
+        # Quadratic work here would hit the hook timeout, and a timeout does not block.
+        start = time.monotonic()
+        for body in ("cout << x << endl;\n" * 6000, "<<a\n" * 25000, "<<a\na\n" * 15000, "x " * 50000 + "\n"):
+            self.assertEqual(shell(body + "rm app.db"), 2)
+        self.assertLess(time.monotonic() - start, 10)
+
+    def test_notebook_path_is_checked(self):
+        self.assertEqual(run_call({"tool_name": "NotebookEdit", "tool_input": {"notebook_path": ".env"}}), 2)
 
     def test_non_ascii_content_does_not_disable_the_hook(self):
         call = {"tool_input": {"file_path": "/project/.env", "content": "TÊN=Đà Nẵng"}}

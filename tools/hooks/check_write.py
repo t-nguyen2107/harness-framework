@@ -41,7 +41,7 @@ DATABASE = re.compile(r"\.(db|sqlite3?)(-(wal|shm|journal))?$", re.IGNORECASE)
 
 
 def _forbidden(path_str):
-    name = Path(path_str).name
+    name = Path(path_str).name.lower()  # .ENV is .env on Windows and macOS
     if name == ".env":
         return "Refusing to write to .env (secrets). Use .env.example."
     if name.startswith(".env.") and not name.endswith(".example"):
@@ -57,14 +57,18 @@ def _forbidden(path_str):
 
 def _forbidden_in_shell(command, tool_name):
     # In PowerShell a backslash separates folders; in Bash it escapes.
-    for target in shell_guard.targets(command, backslash_escapes=tool_name != "PowerShell"):
+    for target in shell_guard.targets(command, bash=tool_name != "PowerShell"):
         name = re.split(r"[\\/]", target)[-1]
-        # `rm .env*` names no file, but it would take .env with it.
-        if name.startswith(".") and any(c in name for c in "*?["):
-            name = next((n for n in (".env", ".dev.vars") if fnmatch.fnmatch(n, name)), name)
-        reason = _forbidden(name)
-        if reason:
-            return reason + " Do not work around this: ask the user to do it."
+        names = [name]
+        if any(c in name for c in "*?["):
+            # `rm .env*` and `rm app.db*` would take .env, app.db and app.db-wal along.
+            names += [name.replace("*", ""), name.replace("*", "wal")]
+            if name.startswith("."):
+                names += [n for n in (".env", ".dev.vars") if fnmatch.fnmatch(n, name)]
+        for candidate in names:
+            reason = _forbidden(candidate)
+            if reason:
+                return reason + " Do not work around this: ask the user to do it."
     return None
 
 
